@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#102019">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="贪吃蛇222">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>贪吃蛇222：小龙吃汉堡</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101714;color:#eff7ef;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:18px}
+.app{width:min(100%,440px);display:flex;flex-direction:column;gap:13px}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.brand small{color:#9caf9f;letter-spacing:2px}.brand h1{font-size:22px;margin:4px 0}.stats{display:flex;gap:7px}.stat{background:#1c2922;border:1px solid #34483b;border-radius:12px;padding:7px 11px;text-align:center;min-width:66px}.stat small{display:block;color:#a9b9ab;font-size:11px}.stat b{font-size:20px}.board-wrap{position:relative}.board{width:100%;aspect-ratio:1;background:#0c1713;border:2px solid #3b5746;border-radius:15px;display:block;touch-action:none}.overlay{position:absolute;inset:0;background:#07110edb;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}.overlay h2{font-size:25px;margin:0}.overlay p{color:#d1ddd3;line-height:1.5}.btn{border:0;border-radius:12px;padding:13px 22px;background:#91d65b;color:#10200d;font-size:16px;font-weight:750}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:245px;width:100%;margin:auto}.controls button,.actions button{height:53px;background:#1c2922;border:1px solid #405548;border-radius:12px;color:#eff7ef;font-size:21px;font-weight:bold;touch-action:manipulation}.actions{display:flex;gap:9px}.actions button{flex:1;font-size:15px;height:45px}.hint{text-align:center;color:#9caf9f;font-size:12px}.empty{visibility:hidden}
+</style>
+</head>
+<body>
+<main class="app">
+ <header class="top"><div class="brand"><small>DRAGON SNAKE</small><h1>🐉 贪吃蛇222</h1></div><div class="stats"><div class="stat"><small>分数</small><b id="score">0</b></div><div class="stat"><small>最高分</small><b id="best">0</b></div></div></header>
+ <div class="board-wrap"><canvas id="board" class="board" width="360" height="360" aria-label="小龙吃汉堡游戏区域"></canvas><div class="overlay" id="overlay"><h2 id="headline">🐉 小龙吃汉堡</h2><p id="message">控制小青龙吃掉汉堡！每吃一个汉堡，龙身就会变长。</p><button class="btn" id="start">开始游戏</button></div></div>
+ <div class="hint">滑动棋盘或使用方向键控制小龙</div>
+ <div class="controls"><span class="empty"></span><button data-dir="up" aria-label="向上">▲</button><span class="empty"></span><button data-dir="left" aria-label="向左">◀</button><button data-dir="down" aria-label="向下">▼</button><button data-dir="right" aria-label="向右">▶</button></div>
+ <div class="actions"><button id="pause">暂停</button><button id="restart">重新开始 ↻</button></div>
+ <div class="hint">🍔 吃到汉堡 +10 分 · 撞墙或撞到自己就结束</div>
+</main>
+<script>
+(()=>{
+const N=18,C=20,canvas=document.getElementById('board'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);let dragon,food,dir,next,score=0,best=0,timer=null,started=false,paused=false,over=true;
+try{best=+(localStorage.getItem('snake222-best')||0)}catch(e){}$('best').textContent=best;
+function foodAt(){do{food={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(dragon.some(p=>p.x===food.x&&p.y===food.y))}
+function reset(){clearInterval(timer);dragon=[{x:8,y:9},{x:7,y:9},{x:6,y:9}];dir=next={x:1,y:0};score=0;$('score').textContent=0;foodAt();started=false;paused=false;over=false;$('pause').textContent='暂停';draw()}
+function drawBurger(x,y){let px=x*C,py=y*C;ctx.save();ctx.translate(px,py);
+ctx.fillStyle='#d99a42';ctx.beginPath();ctx.roundRect(3,5,14,11,4);ctx.fill();
+ctx.fillStyle='#f4c66b';ctx.beginPath();ctx.ellipse(10,7,8,5,0,Math.PI,Math.PI*2);ctx.fill();
+ctx.fillStyle='#5b9b42';ctx.fillRect(3,9,14,2);ctx.fillStyle='#b94b35';ctx.fillRect(4,11,12,2);ctx.fillStyle='#f4d28b';for(let i=0;i<4;i++){ctx.fillRect(6+i*3,4+(i%2),1,1)}ctx.restore()}
+function drawDragon(p,i){
+const x=p.x*C,y=p.y*C,cx=x+10,cy=y+10;
+ctx.save();ctx.translate(cx,cy);
+if(i===0){let angle=dir.x===1?0:dir.x===-1?Math.PI:dir.y===-1?-Math.PI/2:Math.PI/2;ctx.rotate(angle)}
+ctx.fillStyle=i===0?'#9be36a':'#4fae65';ctx.beginPath();ctx.roundRect(-8,-8,16,16,6);ctx.fill();
+ctx.strokeStyle='#267b4b';ctx.lineWidth=1;ctx.stroke();
+if(i===0){
+ // horns
+ ctx.fillStyle='#e9d6a0';ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-8,-12);ctx.lineTo(-1,-8);ctx.fill();ctx.beginPath();ctx.moveTo(5,-6);ctx.lineTo(8,-12);ctx.lineTo(1,-8);ctx.fill();
+ // muzzle and eyes
+ ctx.fillStyle='#b8ee7a';ctx.beginPath();ctx.ellipse(0,2,6,5,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#17220e';ctx.beginPath();ctx.arc(-4,-2,1.4,0,Math.PI*2);ctx.arc(4,-2,1.4,0,Math.PI*2);ctx.fill();
+ // whiskers
+ ctx.strokeStyle='#e8d69a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-5,3);ctx.lineTo(-10,1);ctx.moveTo(5,3);ctx.lineTo(10,1);ctx.stroke();
+}else{
+ // tiny dragon claws on both sides
+ ctx.strokeStyle='#e9d6a0';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-5,-4);ctx.lineTo(-9,-7);ctx.moveTo(-6,3);ctx.lineTo(-10,6);ctx.moveTo(5,-4);ctx.lineTo(9,-7);ctx.moveTo(6,3);ctx.lineTo(10,6);ctx.stroke();
+}
+ctx.restore();
+}
+function draw(){ctx.fillStyle='#0c1713';ctx.fillRect(0,0,360,360);ctx.strokeStyle='#20352c';ctx.lineWidth=.6;for(let i=0;i<=N;i++){ctx.beginPath();ctx.moveTo(i*C,0);ctx.lineTo(i*C,360);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*C);ctx.lineTo(360,i*C);ctx.stroke()}drawBurger(food.x,food.y);dragon.forEach(drawDragon)}
+function direction(d){if(over)return;let v={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}}[d];if(v.x===-dir.x&&v.y===-dir.y)return;next=v}
+function tick(){dir=next;let h={x:dragon[0].x+dir.x,y:dragon[0].y+dir.y},eat=h.x===food.x&&h.y===food.y;if(h.x<0||h.x>=N||h.y<0||h.y>=N||dragon.slice(0,eat?dragon.length:dragon.length-1).some(p=>p.x===h.x&&p.y===h.y)){gameOver();return}dragon.unshift(h);if(eat){score+=10;$('score').textContent=score;if(score>best){best=score;$('best').textContent=best;try{localStorage.setItem('snake222-best',best)}catch(e){}}foodAt()}else dragon.pop();draw()}
+function show(title,message,button){$('headline').textContent=title;$('message').textContent=message;$('start').textContent=button;$('overlay').style.display='flex'}
+function gameOver(){clearInterval(timer);started=false;over=true;show('游戏结束！','小龙得分：'+score+' 分。再吃几个汉堡试试？','再玩一次')}
+function start(){if(over)reset();if(started&&!paused)return;paused=false;started=true;over=false;$('overlay').style.display='none';$('pause').textContent='暂停';clearInterval(timer);timer=setInterval(tick,145)}
+function pause(){if(over||!started)return;clearInterval(timer);started=false;paused=true;show('暂停中','小龙正在休息，准备好就继续！','继续游戏');$('pause').textContent='继续'}
+$('start').addEventListener('click',start);$('pause').addEventListener('click',()=>paused?start():pause());$('restart').addEventListener('click',()=>{reset();start()});
+document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>direction(b.dataset.dir)));
+let touch=null;canvas.addEventListener('pointerdown',e=>touch={x:e.clientX,y:e.clientY});canvas.addEventListener('pointerup',e=>{if(!touch)return;let dx=e.clientX-touch.x,dy=e.clientY-touch.y;touch=null;if(Math.max(Math.abs(dx),Math.abs(dy))<12)return;direction(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))});
+document.addEventListener('keydown',e=>{let k={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};if(k[e.key]){e.preventDefault();direction(k[e.key])}if(e.key===' '){e.preventDefault();paused?start():pause()}});
+reset();
+})();
+</script>
+</body></html>
